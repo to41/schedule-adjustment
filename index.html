@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>個別支援計画スケジュール計算ツール</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Noto+Sans+JP:wght@400;700&display=swap');
+        body {
+            font-family: 'Noto Sans JP', 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+        .card {
+            background: white;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+        }
+        .copy-btn:active {
+            transform: scale(0.95);
+        }
+        /* 入力欄のスタイル調整 */
+        .date-input {
+            border: 1px solid #e2e8f0;
+            padding: 0.4rem 0.6rem;
+            border-radius: 0.5rem;
+            font-family: monospace;
+            font-weight: bold;
+            color: #334155;
+            outline: none;
+            transition: all 0.2s;
+        }
+        .date-input:focus {
+            border-color: #3b82f6;
+            ring: 2px;
+            ring-color: #bfdbfe;
+        }
+    </style>
+</head>
+<body class="min-h-screen py-8 px-4">
+    <div class="max-w-2xl mx-auto">
+        <header class="mb-8 text-center">
+            <h1 class="text-2xl font-bold text-slate-800 mb-2">個別支援計画 スケジュール作成補助</h1>
+            <p class="text-slate-600 text-sm">各ステップは土日祝を避けて自動計算されます。手動調整も可能です。</p>
+        </header>
+
+        <div class="card p-6 mb-6">
+            <!-- 基準日 -->
+            <div class="mb-8 bg-blue-50 p-5 rounded-xl border border-blue-100 shadow-sm">
+                <label for="assessment-date" class="block text-sm font-bold text-blue-900 mb-2 flex items-center">
+                    <span class="w-2 h-2 bg-blue-500 rounded-full mr-2"></span>
+                    アセスメント実施日（基準日を入力）
+                </label>
+                <input type="date" id="assessment-date" 
+                    class="w-full p-3 border border-blue-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all text-lg font-semibold shadow-inner"
+                    onchange="calculateAll()">
+            </div>
+
+            <div class="space-y-6" id="results-area">
+                
+                <!-- Step 1: 原案 & 期間 -->
+                <div class="p-4 bg-white border border-slate-200 rounded-xl">
+                    <div class="flex items-start justify-between mb-4">
+                        <div>
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="px-2 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-bold rounded uppercase">Step 1</span>
+                                <h3 class="font-bold text-slate-800">個別支援計画（原案）</h3>
+                            </div>
+                            <p class="text-[10px] text-slate-500">アセスメントから3営業日後</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input type="date" id="draft-date" class="date-input text-sm" onchange="syncServiceStart(this.value)">
+                            <button onclick="copyVal('draft-date')" class="copy-btn p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-md shadow-sm">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m-3 8.5h0" /></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- サービス提供期間 -->
+                    <div class="pt-4 border-t border-slate-100">
+                        <h4 class="text-[11px] font-bold text-slate-500 mb-2 flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                            サービス提供期間（原案日〜6ヶ月後の末日）
+                        </h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-100">
+                            <div>
+                                <label class="block text-[9px] text-slate-400 mb-1">開始日</label>
+                                <div class="flex items-center gap-1">
+                                    <input type="date" id="service-start" class="date-input text-xs w-full" onchange="updateServiceEnd()">
+                                    <button onclick="copyVal('service-start')" class="copy-btn p-1.5 bg-white border border-slate-200 text-slate-400 rounded">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2" /></svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-[9px] text-slate-400 mb-1 text-right sm:text-left">終了日</label>
+                                <div class="flex items-center gap-1">
+                                    <input type="date" id="service-end" class="date-input text-xs w-full">
+                                    <button onclick="copyVal('service-end')" class="copy-btn p-1.5 bg-white border border-slate-200 text-slate-400 rounded">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2" /></svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 2: 担当者会議 -->
+                <div class="flex items-center justify-between p-4 bg-white border border-slate-200 rounded-xl hover:border-indigo-200">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="px-2 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] font-bold rounded uppercase">Step 2</span>
+                            <h3 class="font-bold text-slate-800">サービス担当者会議</h3>
+                        </div>
+                        <p class="text-[10px] text-slate-500">原案から2営業日後</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="date" id="meeting-date" class="date-input text-sm">
+                        <button onclick="copyVal('meeting-date')" class="copy-btn p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-md">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2" /></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 3: 本案 -->
+                <div class="flex items-center justify-between p-4 bg-white border border-slate-200 rounded-xl hover:border-green-200">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="px-2 py-0.5 bg-green-100 text-green-700 text-[10px] font-bold rounded uppercase">Step 3</span>
+                            <h3 class="font-bold text-slate-800">個別支援計画（本案）</h3>
+                        </div>
+                        <p class="text-[10px] text-slate-500">会議から1営業日後</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="date" id="final-date" class="date-input text-sm">
+                        <button onclick="copyVal('final-date')" class="copy-btn p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-md">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2" /></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 4: 専門的支援実施計画 -->
+                <div class="flex items-center justify-between p-4 bg-white border border-purple-200 border-dashed rounded-xl hover:border-purple-400">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="px-2 py-0.5 bg-purple-100 text-purple-700 text-[10px] font-bold rounded uppercase">Step 4</span>
+                            <h3 class="font-bold text-slate-800">専門的支援実施計画</h3>
+                        </div>
+                        <p class="text-[10px] text-slate-500 italic">本案から5営業日後</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="date" id="special-date" class="date-input text-sm border-purple-200">
+                        <button onclick="copyVal('special-date')" class="copy-btn p-2 bg-purple-50 hover:bg-purple-100 text-purple-600 rounded-md">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2" /></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Future: モニタリング -->
+                <div class="flex items-center justify-between p-4 bg-orange-50 border border-orange-100 rounded-xl">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="px-2 py-0.5 bg-orange-100 text-orange-700 text-[10px] font-bold rounded uppercase">Future</span>
+                            <h3 class="font-bold text-slate-800">次回モニタリング期限</h3>
+                        </div>
+                        <p class="text-[10px] text-slate-500 text-orange-600 font-semibold">※本案の約6ヶ月後（期限前調整済）</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="date" id="monitoring-date" class="date-input text-sm border-orange-200 bg-white">
+                        <button onclick="copyVal('monitoring-date')" class="copy-btn p-2 bg-orange-200 hover:bg-orange-300 text-orange-800 rounded-md">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2" /></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toast -->
+        <div id="toast" class="fixed bottom-10 left-1/2 transform -translate-x-1/2 bg-slate-800 text-white px-6 py-3 rounded-full text-sm font-bold opacity-0 transition-opacity duration-300 pointer-events-none shadow-xl z-50">
+            コピーしました！
+        </div>
+
+        <!-- Guide -->
+        <div class="bg-white p-5 rounded-lg border border-slate-200 text-xs text-slate-600 shadow-sm leading-relaxed">
+            <h4 class="font-bold mb-3 flex items-center text-slate-700">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                日程・期間設定のルール
+            </h4>
+            <ul class="space-y-2">
+                <li>
+                    <b>土日祝日の自動回避：</b>
+                    ステップ毎の日程計算では、日本の祝日および土日を判定し、<b>自動的に翌営業日に調整</b>されます。
+                </li>
+                <li>
+                    <b>手動調整：</b>
+                    会議の日程が合わない場合などは、各項目のカレンダーから直接上書きできます。
+                </li>
+                <li>
+                    <b>サービス提供期間：</b>
+                    原案作成日を開始日とし、そこから<b>6ヶ月後の末日</b>を自動算出します。
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // --- 祝日ロジック (土日祝を考慮) ---
+        function isHoliday(date) {
+            const y = date.getFullYear();
+            const m = date.getMonth() + 1;
+            const d = date.getDate();
+            const w = date.getDay();
+            const fixed = {"1-1":1,"2-11":1,"2-23":1,"4-29":1,"5-3":1,"5-4":1,"5-5":1,"8-11":1,"11-3":1,"11-23":1};
+            if (fixed[`${m}-${d}`]) return true;
+            const nthMonday = (y, m, n) => {
+                let f = new Date(y, m-1, 1).getDay();
+                let day = (8-f)%7 + (n-1)*7 + 1;
+                return f === 1 ? 1+(n-1)*7 : day;
+            };
+            if (m===1 && d===nthMonday(y,1,2)) return true;
+            if (m===7 && d===nthMonday(y,7,3)) return true;
+            if (m===9 && d===nthMonday(y,9,3)) return true;
+            if (m===10 && d===nthMonday(y,10,2)) return true;
+            const shun = Math.floor(20.8431+0.242194*(y-1980)-Math.floor((y-1980)/4));
+            const shub = Math.floor(23.2488+0.242194*(y-1980)-Math.floor((y-1980)/4));
+            if (m===3 && d===shun) return true;
+            if (m===9 && d===shub) return true;
+            if (w !== 0) {
+                let p = new Date(date); p.setDate(d-1);
+                if (p.getDay() === 0 && isHoliday(p)) return true; // 振替休日
+            }
+            return false;
+        }
+
+        function getNextBD(date, n = 1) {
+            let c = new Date(date);
+            let a = 0;
+            while (a < n) {
+                c.setDate(c.getDate() + 1);
+                if (c.getDay() !== 0 && c.getDay() !== 6 && !isHoliday(c)) a++;
+            }
+            while (c.getDay() === 0 || c.getDay() === 6 || isHoliday(c)) c.setDate(c.getDate() + 1);
+            return c;
+        }
+
+        function toISO(date) {
+            if (!date) return "";
+            return date.toISOString().split('T')[0];
+        }
+
+        // --- メイン計算 ---
+        function calculateAll() {
+            const baseInput = document.getElementById('assessment-date').value;
+            if (!baseInput) return;
+            const base = new Date(baseInput);
+
+            // 各日付の算出 (営業日考慮)
+            const draft = getNextBD(base, 3);
+            const meeting = getNextBD(draft, 2);
+            const final = getNextBD(meeting, 1);
+            const special = getNextBD(final, 5);
+            
+            let mon = new Date(final);
+            mon.setMonth(final.getMonth() + 6);
+            mon.setDate(mon.getDate() - 7);
+            while (mon.getDay()===0 || mon.getDay()===6 || isHoliday(mon)) mon.setDate(mon.getDate()+1);
+
+            // 値のセット
+            setVal('draft-date', draft);
+            setVal('meeting-date', meeting);
+            setVal('final-date', final);
+            setVal('special-date', special);
+            setVal('monitoring-date', mon);
+
+            // サービス開始日（原案日と同期）
+            setVal('service-start', draft);
+            updateServiceEnd();
+        }
+
+        function setVal(id, date) {
+            document.getElementById(id).value = toISO(date);
+        }
+
+        function syncServiceStart(val) {
+            if (val) {
+                document.getElementById('service-start').value = val;
+                updateServiceEnd();
+            }
+        }
+
+        function updateServiceEnd() {
+            const startVal = document.getElementById('service-start').value;
+            if (!startVal) return;
+            const s = new Date(startVal);
+            const e = new Date(s.getFullYear(), s.getMonth() + 7, 0); // 6ヶ月後の末日
+            document.getElementById('service-end').value = toISO(e);
+        }
+
+        function copyVal(id) {
+            const val = document.getElementById(id).value;
+            if (!val) return;
+            const formatted = val.replace(/-/g, '/');
+            const t = document.createElement('textarea');
+            t.value = formatted;
+            document.body.appendChild(t);
+            t.select();
+            document.execCommand('copy');
+            document.body.removeChild(t);
+            showToast();
+        }
+
+        function showToast() {
+            const toast = document.getElementById('toast');
+            toast.style.opacity = '1';
+            setTimeout(() => toast.style.opacity = '0', 2000);
+        }
+    </script>
+</body>
+</html>
